@@ -1,7 +1,6 @@
 package com.bestuzheff.foodcounter.data.backup
 
 import androidx.room.withTransaction
-import com.bestuzheff.foodcounter.data.local.BasicFoodSeeder
 import com.bestuzheff.foodcounter.data.local.FoodCounterDatabase
 import com.bestuzheff.foodcounter.data.repository.DiaryRepository
 import com.bestuzheff.foodcounter.data.repository.ProductRepository
@@ -72,13 +71,35 @@ data class BackupEntry(
     val updatedAt: Long = 0L,
 )
 
+/**
+ * Old backups may still contain products from the removed built-in catalog.
+ * They are imported as manually added products instead of being dropped.
+ */
+internal fun BackupProduct.toDomainProduct(): Product = Product(
+    id = id,
+    barcode = barcode,
+    name = name,
+    brand = brand,
+    kcal100 = kcal100,
+    protein100 = protein100,
+    fat100 = fat100,
+    carbs100 = carbs100,
+    source = ProductSource.fromStorage(source),
+    userEdited = userEdited,
+    aiConfidence = aiConfidence,
+    sourceUrl = sourceUrl,
+    imageUrl = imageUrl,
+    createdAt = createdAt,
+    updatedAt = updatedAt,
+    lastUsedAt = lastUsedAt,
+)
+
 @Singleton
 class BackupManager @Inject constructor(
     private val productRepository: ProductRepository,
     private val diaryRepository: DiaryRepository,
     private val settingsRepository: SettingsRepository,
     private val database: FoodCounterDatabase,
-    private val basicFoodSeeder: BasicFoodSeeder,
     private val json: Json,
 ) {
     suspend fun exportJson(): String {
@@ -105,7 +126,7 @@ class BackupManager @Inject constructor(
         require(payload.version == 1) {
             "Неподдерживаемая версия файла: ${payload.version}. Ожидается версия 1."
         }
-        val products = payload.products.map { it.toDomain() }
+        val products = payload.products.map { it.toDomainProduct() }
         val entries = payload.entries.map { it.toDomain() }
         validateProducts(products)
         validateEntries(entries)
@@ -115,7 +136,6 @@ class BackupManager @Inject constructor(
             diaryRepository.replaceAll(entries)
         }
         settingsRepository.setGoals(payload.goals.toGoals())
-        basicFoodSeeder.seedIfNeeded()
     }
 
     private fun validateProducts(products: List<Product>) {
@@ -156,24 +176,6 @@ class BackupManager @Inject constructor(
         lastUsedAt = lastUsedAt,
     )
 
-    private fun BackupProduct.toDomain(): Product = Product(
-        id = id,
-        barcode = barcode,
-        name = name,
-        brand = brand,
-        kcal100 = kcal100,
-        protein100 = protein100,
-        fat100 = fat100,
-        carbs100 = carbs100,
-        source = ProductSource.fromStorage(source),
-        userEdited = userEdited,
-        aiConfidence = aiConfidence,
-        sourceUrl = sourceUrl,
-        imageUrl = imageUrl,
-        createdAt = createdAt,
-        updatedAt = updatedAt,
-        lastUsedAt = lastUsedAt,
-    )
 
     private fun DiaryEntry.toBackup(): BackupEntry = BackupEntry(
         id = id,

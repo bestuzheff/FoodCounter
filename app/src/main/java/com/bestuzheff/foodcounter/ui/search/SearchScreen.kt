@@ -86,7 +86,7 @@ fun SearchScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp),
-                placeholder = { Text("Название или бренд") },
+                placeholder = { Text("Название, бренд или описание") },
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                 trailingIcon = {
                     if (ui.query.isNotEmpty()) {
@@ -120,7 +120,7 @@ fun SearchScreen(
                     } else {
                         item {
                             Text(
-                                text = "Начните вводить название продукта или отсканируйте штрихкод.",
+                                text = "Начните вводить название продукта, создайте его вручную или найдите через ИИ.",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(vertical = 12.dp),
@@ -131,7 +131,7 @@ fun SearchScreen(
                     if (ui.results.isEmpty() && !ui.aiLoading) {
                         item {
                             Text(
-                                text = "В локальной базе ничего не найдено.",
+                                text = "В каталоге ничего не найдено.",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(vertical = 8.dp),

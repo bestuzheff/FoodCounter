@@ -2,10 +2,12 @@ package com.bestuzheff.foodcounter.ui.diary
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -19,10 +21,8 @@ import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.QrCodeScanner
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -51,7 +51,6 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bestuzheff.foodcounter.domain.model.DiaryEntry
-import com.bestuzheff.foodcounter.domain.model.Goals
 import com.bestuzheff.foodcounter.domain.model.MealType
 import com.bestuzheff.foodcounter.domain.model.Nutrition
 import com.bestuzheff.foodcounter.ui.common.formatDate
@@ -59,7 +58,6 @@ import com.bestuzheff.foodcounter.ui.common.formatGrams
 import com.bestuzheff.foodcounter.ui.common.formatKcal
 import com.bestuzheff.foodcounter.ui.common.formatMacro
 import com.bestuzheff.foodcounter.ui.common.parseNumber
-import com.bestuzheff.foodcounter.ui.components.ProgressBar
 import java.time.LocalDate
 import java.time.ZoneOffset
 import kotlin.math.roundToInt
@@ -67,7 +65,6 @@ import kotlin.math.roundToInt
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DiaryScreen(
-    onOpenSettings: () -> Unit,
     onScan: (LocalDate) -> Unit,
     onAdd: (LocalDate, MealType) -> Unit,
 ) {
@@ -80,49 +77,48 @@ fun DiaryScreen(
         topBar = {
             TopAppBar(
                 title = { Text("Дневник") },
-                actions = {
-                    IconButton(onClick = onOpenSettings) {
-                        Icon(Icons.Default.Settings, contentDescription = "Настройки")
-                    }
-                },
-            )
-        },
-        floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = { onScan(ui.date) },
-                icon = { Icon(Icons.Default.QrCodeScanner, contentDescription = null) },
-                text = { Text("Сканировать") },
             )
         },
     ) { padding ->
-        LazyColumn(
-            modifier = Modifier.padding(padding),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 104.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+        Box(
+            modifier = Modifier
+                .padding(padding)
+                .fillMaxSize(),
         ) {
-            item {
-                DateSelector(
-                    date = ui.date,
-                    isToday = ui.isToday,
-                    onPrevious = viewModel::previousDay,
-                    onNext = viewModel::nextDay,
-                    onOpenPicker = { showDatePicker = true },
-                )
-            }
-            item {
-                SummaryCard(ui)
-            }
-            MealType.entries.forEach { meal ->
-                item(key = meal.name) {
-                    MealCard(
-                        meal = meal,
-                        entries = ui.entriesFor(meal),
-                        total = ui.totalFor(meal),
-                        onAdd = { onAdd(ui.date, meal) },
-                        onEntryClick = { editingEntry = it },
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 104.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                item {
+                    DateSelector(
+                        date = ui.date,
+                        isToday = ui.isToday,
+                        onPrevious = viewModel::previousDay,
+                        onNext = viewModel::nextDay,
+                        onOpenPicker = { showDatePicker = true },
                     )
                 }
+                MealType.entries.forEach { meal ->
+                    item(key = meal.name) {
+                        MealCard(
+                            meal = meal,
+                            entries = ui.entriesFor(meal),
+                            total = ui.totalFor(meal),
+                            onAdd = { onAdd(ui.date, meal) },
+                            onEntryClick = { editingEntry = it },
+                        )
+                    }
+                }
             }
+            ExtendedFloatingActionButton(
+                onClick = { onScan(ui.date) },
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(16.dp),
+                icon = { Icon(Icons.Default.QrCodeScanner, contentDescription = null) },
+                text = { Text("Сканировать") },
+            )
         }
     }
 
@@ -206,95 +202,6 @@ private fun DateSelector(
         }
         IconButton(onClick = onNext, enabled = !isToday) {
             Icon(Icons.Default.ChevronRight, contentDescription = "Следующий день")
-        }
-    }
-}
-
-@Composable
-private fun SummaryCard(ui: DiaryUiState) {
-    val totals = ui.totals
-    val goal = ui.goals.kcal
-    val remaining = goal?.let { it - totals.kcalRounded }
-
-    Card(
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.primaryContainer,
-        ),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Row(verticalAlignment = Alignment.Bottom) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Съедено",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    )
-                    Text(
-                        text = "${totals.kcalRounded} ккал",
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    )
-                }
-                if (goal != null) {
-                    Column(horizontalAlignment = Alignment.End) {
-                        Text(
-                            text = "Цель",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        )
-                        Text(
-                            text = "$goal ккал",
-                            style = MaterialTheme.typography.titleLarge,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        )
-                    }
-                }
-            }
-
-            if (goal != null && goal > 0) {
-                ProgressBar(fraction = totals.kcal.toFloat() / goal)
-                Text(
-                    text = when {
-                        remaining == null -> ""
-                        remaining >= 0 -> "Осталось $remaining ккал"
-                        else -> "Превышение на ${-remaining} ккал"
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                )
-            }
-
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                MacroRow("Белки", totals.protein, ui.goals.protein)
-                MacroRow("Жиры", totals.fat, ui.goals.fat)
-                MacroRow("Углеводы", totals.carbs, ui.goals.carbs)
-            }
-        }
-    }
-}
-
-@Composable
-private fun MacroRow(label: String, value: Double, goal: Double?) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(modifier = Modifier.fillMaxWidth()) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onPrimaryContainer,
-            )
-            Spacer(Modifier.weight(1f))
-            Text(
-                text = if (goal != null) "${formatMacro(value)} / ${formatMacro(goal)} г" else "${formatMacro(value)} г",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onPrimaryContainer,
-            )
-        }
-        if (goal != null && goal > 0) {
-            ProgressBar(fraction = (value / goal).toFloat())
         }
     }
 }

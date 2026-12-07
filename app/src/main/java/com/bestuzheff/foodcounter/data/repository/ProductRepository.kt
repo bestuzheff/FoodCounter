@@ -30,6 +30,9 @@ class ProductRepository @Inject constructor(
     fun recent(): Flow<List<Product>> =
         productDao.recent().map { list -> list.map { it.toDomain() } }
 
+    fun observeAll(): Flow<List<Product>> =
+        productDao.observeAll().map { list -> list.map { it.toDomain() } }
+
     suspend fun save(product: Product): Long {
         val now = System.currentTimeMillis()
         val prepared = product.copy(updatedAt = now)
@@ -62,6 +65,4 @@ class ProductRepository @Inject constructor(
             productDao.insertAll(products.map { it.toEntity() })
         }
     }
-
-    suspend fun countBasic(): Int = productDao.countBasic()
 }
