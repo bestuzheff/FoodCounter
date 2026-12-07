@@ -65,7 +65,7 @@ import java.time.LocalDate
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(onBack: () -> Unit) {
+fun SettingsScreen(onBack: (() -> Unit)? = null) {
     val viewModel: SettingsViewModel = hiltViewModel()
     val ui by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -128,8 +128,10 @@ fun SettingsScreen(onBack: () -> Unit) {
             TopAppBar(
                 title = { Text("Настройки") },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "Назад")
+                    if (onBack != null) {
+                        IconButton(onClick = onBack) {
+                            Icon(Icons.Default.ArrowBack, contentDescription = "Назад")
+                        }
                     }
                 },
             )
@@ -256,7 +258,7 @@ private fun GoalsCard(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(
-                "Все поля необязательные. Если цели не заданы, дневник показывает только суммы съеденного.",
+                "Все поля необязательные. Если цели не заданы, приложение показывает только суммы съеденного.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -330,7 +332,7 @@ private fun AiCard(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(
-                "ИИ используется, когда продукт не найден в локальной базе и Open Food Facts: " +
+                "ИИ используется, когда продукт не найден в каталоге и Open Food Facts: " +
                     "по штрихкоду или по названию. Запросы к DeepSeek платные.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -506,7 +508,8 @@ private fun AboutCard() {
                 style = MaterialTheme.typography.bodySmall,
             )
             Text(
-                "Источники данных: Open Food Facts (ODbL), USDA FoodData Central (public domain).",
+                "Источники данных: Open Food Facts (ODbL) и DeepSeek (ИИ). " +
+                    "Продукты, добавленные вручную, хранятся только на устройстве.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

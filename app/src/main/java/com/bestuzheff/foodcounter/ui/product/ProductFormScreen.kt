@@ -237,7 +237,7 @@ fun ProductFormScreen(
                 Text(if (ui.addToDiary) "Сохранить и добавить" else "Сохранить")
             }
             Text(
-                text = "Продукт сохраняется в локальной базе и будет доступен без интернета.",
+                text = "Продукт сохраняется в каталоге и будет доступен без интернета.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

@@ -20,6 +20,10 @@ class DiaryRepository @Inject constructor(
     fun entriesFor(date: LocalDate): Flow<List<DiaryEntry>> =
         diaryDao.observeDay(date.toEpochDay()).map { list -> list.map { it.toDomain() } }
 
+    fun entriesBetween(start: LocalDate, end: LocalDate): Flow<List<DiaryEntry>> =
+        diaryDao.observeRange(start.toEpochDay(), end.toEpochDay())
+            .map { list -> list.map { it.toDomain() } }
+
     suspend fun addEntry(
         product: Product,
         grams: Double,

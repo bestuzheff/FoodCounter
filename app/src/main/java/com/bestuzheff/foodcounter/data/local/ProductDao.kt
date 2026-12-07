@@ -57,8 +57,8 @@ interface ProductDao {
     @Query("DELETE FROM products")
     suspend fun clear()
 
-    @Query("SELECT COUNT(*) FROM products WHERE source = 'BASIC'")
-    suspend fun countBasic(): Int
+    @Query("SELECT * FROM products ORDER BY name COLLATE NOCASE")
+    fun observeAll(): Flow<List<ProductEntity>>
 
     @Query("SELECT * FROM products ORDER BY id")
     suspend fun getAll(): List<ProductEntity>

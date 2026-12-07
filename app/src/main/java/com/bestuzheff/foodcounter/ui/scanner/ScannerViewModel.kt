@@ -32,6 +32,14 @@ sealed interface ScannerUiState {
         val message: String? = null,
     ) : ScannerUiState
 
+    data class NeedsAiName(
+        val barcode: String,
+        val message: String? = null,
+        val loading: Boolean = false,
+        val query: String = "",
+        val error: String? = null,
+    ) : ScannerUiState
+
     data class NotFound(
         val barcode: String,
         val aiAvailable: Boolean,
@@ -70,6 +78,50 @@ class ScannerViewModel @Inject constructor(
     fun confirmAi() {
         val barcode = lastBarcode ?: return
         lookup(barcode, allowAi = true)
+    }
+
+    fun searchByName(query: String) {
+        val barcode = lastBarcode ?: return
+        val trimmed = query.trim()
+        if (trimmed.length < 2) return
+        val current = _state.value as? ScannerUiState.NeedsAiName ?: return
+        if (current.loading) return
+
+        viewModelScope.launch {
+            _state.value = current.copy(
+                loading = true,
+                query = trimmed,
+                error = null,
+            )
+            when (val result = lookupService.lookupByName(trimmed)) {
+                is LookupResult.Found -> {
+                    _state.value = ScannerUiState.Found(
+                        product = result.product.copy(barcode = barcode),
+                        local = false,
+                        notes = listOfNotNull(
+                            result.notes?.takeIf { it.isNotBlank() },
+                            "Найдено ИИ по названию или описанию.",
+                        ).joinToString(" "),
+                    )
+                }
+                is LookupResult.NotFound -> {
+                    _state.value = current.copy(
+                        loading = false,
+                        query = trimmed,
+                        error = result.message ?: "Не удалось найти продукт через ИИ.",
+                    )
+                }
+            }
+        }
+    }
+
+    fun dismissAiName() {
+        val current = _state.value as? ScannerUiState.NeedsAiName ?: return
+        _state.value = ScannerUiState.NotFound(
+            barcode = current.barcode,
+            aiAvailable = true,
+            message = "Можно создать продукт вручную.",
+        )
     }
 
     fun declineAi() {
@@ -132,6 +184,12 @@ class ScannerViewModel @Inject constructor(
                     val settings = settingsRepository.settings.first()
                     _state.value = if (!allowAi && result.aiAvailable && settings.aiAskBeforeCall) {
                         ScannerUiState.NeedsAi(barcode = barcode, message = result.message)
+                    } else if (allowAi) {
+                        ScannerUiState.NeedsAiName(
+                            barcode = barcode,
+                            message = result.message,
+                            error = result.message,
+                        )
                     } else {
                         ScannerUiState.NotFound(
                             barcode = barcode,
@@ -148,6 +206,6 @@ class ScannerViewModel @Inject constructor(
         if (aiAvailable) {
             "Данные не найдены. Можно найти через ИИ или создать продукт вручную."
         } else {
-            "Данные не найдены. Создайте продукт вручную — он сохранится в локальной базе."
+            "Данные не найдены. Создайте продукт вручную — он сохранится в каталоге."
         }
 }

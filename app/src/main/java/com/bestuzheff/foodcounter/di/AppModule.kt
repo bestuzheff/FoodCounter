@@ -30,6 +30,7 @@ object AppModule {
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): FoodCounterDatabase =
         Room.databaseBuilder(context, FoodCounterDatabase::class.java, "foodcounter.db")
+            .addMigrations(FoodCounterDatabase.MIGRATION_1_2)
             .build()
 
     @Provides

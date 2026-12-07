@@ -16,6 +16,15 @@ interface DiaryDao {
     @Query("SELECT * FROM diary_entries WHERE dateEpochDay = :epochDay ORDER BY createdAt ASC, id ASC")
     suspend fun getDay(epochDay: Long): List<DiaryEntryEntity>
 
+    @Query(
+        """
+        SELECT * FROM diary_entries
+        WHERE dateEpochDay BETWEEN :startEpochDay AND :endEpochDay
+        ORDER BY dateEpochDay ASC, createdAt ASC, id ASC
+        """
+    )
+    fun observeRange(startEpochDay: Long, endEpochDay: Long): Flow<List<DiaryEntryEntity>>
+
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(entry: DiaryEntryEntity): Long
 

@@ -3,20 +3,17 @@ package com.bestuzheff.foodcounter.ui.diary
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.bestuzheff.foodcounter.data.repository.DiaryRepository
-import com.bestuzheff.foodcounter.data.settings.SettingsRepository
+import com.bestuzheff.foodcounter.data.settings.SelectedDateStore
 import com.bestuzheff.foodcounter.domain.model.DiaryEntry
-import com.bestuzheff.foodcounter.domain.model.Goals
 import com.bestuzheff.foodcounter.domain.model.MealType
 import com.bestuzheff.foodcounter.domain.model.Nutrition
 import com.bestuzheff.foodcounter.domain.model.sumNutrition
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import javax.inject.Inject
@@ -24,12 +21,8 @@ import javax.inject.Inject
 data class DiaryUiState(
     val date: LocalDate = LocalDate.now(),
     val entries: List<DiaryEntry> = emptyList(),
-    val goals: Goals = Goals(),
     val loaded: Boolean = false,
 ) {
-    val totals: Nutrition
-        get() = entries.map { it.nutrition }.sumNutrition()
-
     val isToday: Boolean
         get() = date == LocalDate.now()
 
@@ -44,22 +37,20 @@ data class DiaryUiState(
 @HiltViewModel
 class DiaryViewModel @Inject constructor(
     private val diaryRepository: DiaryRepository,
-    private val settingsRepository: SettingsRepository,
+    private val selectedDateStore: SelectedDateStore,
 ) : ViewModel() {
 
-    private val selectedDate = MutableStateFlow(LocalDate.now())
+    private val selectedDate = selectedDateStore.date
 
     private val entriesFlow = selectedDate.flatMapLatest { diaryRepository.entriesFor(it) }
 
     val uiState = combine(
         selectedDate,
         entriesFlow,
-        settingsRepository.settings,
-    ) { date, entries, settings ->
+    ) { date, entries ->
         DiaryUiState(
             date = date,
             entries = entries,
-            goals = settings.goals,
             loaded = true,
         )
     }.stateIn(
@@ -69,15 +60,15 @@ class DiaryViewModel @Inject constructor(
     )
 
     fun previousDay() {
-        selectedDate.update { it.minusDays(1) }
+        selectedDateStore.previousDay()
     }
 
     fun nextDay() {
-        selectedDate.update { if (it < LocalDate.now()) it.plusDays(1) else it }
+        selectedDateStore.nextDay()
     }
 
     fun setDate(date: LocalDate) {
-        selectedDate.value = if (date > LocalDate.now()) LocalDate.now() else date
+        selectedDateStore.setDate(date)
     }
 
     fun updateGrams(id: Long, grams: Double) {

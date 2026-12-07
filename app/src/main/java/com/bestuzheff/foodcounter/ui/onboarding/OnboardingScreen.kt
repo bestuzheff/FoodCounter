@@ -58,7 +58,7 @@ fun OnboardingScreen(onDone: () -> Unit) {
             style = MaterialTheme.typography.bodyLarge,
         )
         Text(
-            "Добавляйте продукты сканированием штрихкода, поиском по локальной базе или вручную.",
+            "Добавляйте продукты сканированием штрихкода, поиском по своему каталогу, через ИИ или вручную.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

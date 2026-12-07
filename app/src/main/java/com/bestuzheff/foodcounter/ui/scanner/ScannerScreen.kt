@@ -68,6 +68,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bestuzheff.foodcounter.domain.model.MealType
+import com.bestuzheff.foodcounter.ui.components.AiNameLookupDialog
 import com.bestuzheff.foodcounter.ui.components.NotFoundDialog
 import com.bestuzheff.foodcounter.ui.components.PortionSheet
 import com.bestuzheff.foodcounter.util.BarcodeUtils
@@ -87,7 +88,7 @@ fun ScannerScreen(
     date: LocalDate,
     initialMeal: MealType,
     onBack: () -> Unit,
-    onManualCreate: (String?) -> Unit,
+    onManualCreate: (barcode: String?, name: String?) -> Unit,
     onEditProduct: (Long) -> Unit,
     onSaved: () -> Unit,
 ) {
@@ -190,8 +191,13 @@ fun ScannerScreen(
             title = { Text("Продукт не найден") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("В локальной базе и Open Food Facts данных нет.")
-                    Text("Найти данные через DeepSeek? Это платный запрос к API.")
+                    Text("В каталоге и Open Food Facts данных нет.")
+                    Text("Найти данные через DeepSeek по штрихкоду? Это платный запрос к API.")
+                    Text(
+                        "Если ИИ не найдёт продукт по штрихкоду, можно будет ввести название или описание.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                     needsAi.message?.let {
                         Text(
                             text = it,
@@ -210,16 +216,35 @@ fun ScannerScreen(
         )
     }
 
+    (state as? ScannerUiState.NeedsAiName)?.let { needsName ->
+        AiNameLookupDialog(
+            title = "Не нашли по штрихкоду",
+            explanation = "Штрихкод ${needsName.barcode}. Введите название или описание продукта — ИИ попробует найти КБЖУ на 100 г.",
+            initialQuery = needsName.query,
+            loading = needsName.loading,
+            error = needsName.error ?: needsName.message,
+            onSearch = viewModel::searchByName,
+            onManualCreate = { query ->
+                viewModel.reset()
+                onManualCreate(
+                    needsName.barcode.takeIf { it.isNotBlank() },
+                    query.takeIf { it.isNotBlank() },
+                )
+            },
+            onDismiss = viewModel::dismissAiName,
+        )
+    }
+
     (state as? ScannerUiState.NotFound)?.let { notFound ->
         NotFoundDialog(
             title = "Продукт не найден",
             message = notFound.message
-                ?: "Данные не найдены. Создайте продукт вручную — он сохранится в локальной базе.",
+                ?: "Данные не найдены. Создайте продукт вручную — он сохранится в каталоге.",
             onDismiss = viewModel::reset,
             onManualCreate = {
                 val barcode = notFound.barcode.takeIf { it.isNotBlank() }
                 viewModel.reset()
-                onManualCreate(barcode)
+                onManualCreate(barcode, null)
             },
             onRetry = viewModel::retry,
         )

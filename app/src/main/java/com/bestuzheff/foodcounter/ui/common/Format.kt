@@ -27,5 +27,10 @@ fun formatDate(date: LocalDate): String {
 fun formatDateShort(date: LocalDate): String =
     date.format(DateTimeFormatter.ofPattern("d MMMM", RU_LOCALE))
 
+fun formatWeekdayShort(date: LocalDate): String =
+    date.format(DateTimeFormatter.ofPattern("EE", RU_LOCALE))
+        .replace(".", "")
+        .replaceFirstChar { it.uppercase(RU_LOCALE) }
+
 fun formatDateIso(date: LocalDate): String =
     date.format(DateTimeFormatter.ISO_LOCAL_DATE)

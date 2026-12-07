@@ -1,7 +1,6 @@
 package com.bestuzheff.foodcounter.domain.model
 
 enum class ProductSource(val title: String) {
-    BASIC("Базовый каталог"),
     MANUAL("Вручную"),
     OFF("Open Food Facts"),
     AI("ИИ");
