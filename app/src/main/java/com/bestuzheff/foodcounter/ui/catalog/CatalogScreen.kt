@@ -29,7 +29,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -57,6 +56,7 @@ import com.bestuzheff.foodcounter.domain.model.Product
 import com.bestuzheff.foodcounter.domain.model.ProductSource
 import com.bestuzheff.foodcounter.ui.common.formatKcal
 import com.bestuzheff.foodcounter.ui.common.formatMacro
+import com.bestuzheff.foodcounter.ui.components.AddActionsBar
 import com.bestuzheff.foodcounter.ui.components.AiNameLookupDialog
 import com.bestuzheff.foodcounter.ui.components.ProductRow
 import com.bestuzheff.foodcounter.ui.components.SourceBadge
@@ -65,6 +65,7 @@ import com.bestuzheff.foodcounter.ui.components.confidenceLabel
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CatalogScreen(
+    onScan: () -> Unit,
     onCreateManual: (String) -> Unit,
     onOpenProduct: (Long) -> Unit,
 ) {
@@ -93,6 +94,12 @@ fun CatalogScreen(
                         )
                     }
                 },
+            )
+        },
+        bottomBar = {
+            AddActionsBar(
+                onScan = onScan,
+                onAdd = { showAddSheet = true },
             )
         },
     ) { padding ->
@@ -189,7 +196,7 @@ fun CatalogScreen(
             } else {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 104.dp),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     items(ui.products, key = { "catalog-${it.id}" }) { product ->
@@ -201,14 +208,6 @@ fun CatalogScreen(
                 }
             }
             }
-            ExtendedFloatingActionButton(
-                onClick = { showAddSheet = true },
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(16.dp),
-                icon = { Icon(Icons.Default.Add, contentDescription = null) },
-                text = { Text("Добавить") },
-            )
         }
     }
 

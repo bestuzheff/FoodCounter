@@ -8,8 +8,6 @@ import com.bestuzheff.foodcounter.data.settings.SettingsRepository
 import com.bestuzheff.foodcounter.domain.model.DiaryEntry
 import com.bestuzheff.foodcounter.domain.model.Goals
 import com.bestuzheff.foodcounter.domain.model.Nutrition
-import com.bestuzheff.foodcounter.domain.model.WeekSummary
-import com.bestuzheff.foodcounter.domain.model.buildWeekSummary
 import com.bestuzheff.foodcounter.domain.model.sumNutrition
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -24,7 +22,6 @@ data class HomeUiState(
     val date: LocalDate = LocalDate.now(),
     val entries: List<DiaryEntry> = emptyList(),
     val goals: Goals = Goals(),
-    val week: WeekSummary = WeekSummary(emptyList()),
     val loaded: Boolean = false,
 ) {
     val totals: Nutrition
@@ -53,7 +50,7 @@ class HomeViewModel @Inject constructor(
     private val selectedDate = selectedDateStore.date
 
     private val entriesFlow = selectedDate.flatMapLatest { date ->
-        diaryRepository.entriesBetween(date.minusDays(6), date)
+        diaryRepository.entriesFor(date)
     }
 
     val uiState = combine(
@@ -63,9 +60,8 @@ class HomeViewModel @Inject constructor(
     ) { date, entries, settings ->
         HomeUiState(
             date = date,
-            entries = entries.filter { it.date == date },
+            entries = entries,
             goals = settings.goals,
-            week = buildWeekSummary(entries, date),
             loaded = true,
         )
     }.stateIn(

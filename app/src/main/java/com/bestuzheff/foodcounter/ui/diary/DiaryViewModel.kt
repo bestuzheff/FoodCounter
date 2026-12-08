@@ -4,9 +4,13 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.bestuzheff.foodcounter.data.repository.DiaryRepository
 import com.bestuzheff.foodcounter.data.settings.SelectedDateStore
+import com.bestuzheff.foodcounter.data.settings.SettingsRepository
 import com.bestuzheff.foodcounter.domain.model.DiaryEntry
+import com.bestuzheff.foodcounter.domain.model.Goals
 import com.bestuzheff.foodcounter.domain.model.MealType
 import com.bestuzheff.foodcounter.domain.model.Nutrition
+import com.bestuzheff.foodcounter.domain.model.WeekSummary
+import com.bestuzheff.foodcounter.domain.model.buildWeekSummary
 import com.bestuzheff.foodcounter.domain.model.sumNutrition
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -21,6 +25,8 @@ import javax.inject.Inject
 data class DiaryUiState(
     val date: LocalDate = LocalDate.now(),
     val entries: List<DiaryEntry> = emptyList(),
+    val week: WeekSummary = WeekSummary(emptyList()),
+    val goals: Goals = Goals(),
     val loaded: Boolean = false,
 ) {
     val isToday: Boolean
@@ -38,19 +44,25 @@ data class DiaryUiState(
 class DiaryViewModel @Inject constructor(
     private val diaryRepository: DiaryRepository,
     private val selectedDateStore: SelectedDateStore,
+    settingsRepository: SettingsRepository,
 ) : ViewModel() {
 
     private val selectedDate = selectedDateStore.date
 
-    private val entriesFlow = selectedDate.flatMapLatest { diaryRepository.entriesFor(it) }
+    private val weekEntriesFlow = selectedDate.flatMapLatest { date ->
+        diaryRepository.entriesBetween(date.minusDays(6), date)
+    }
 
     val uiState = combine(
         selectedDate,
-        entriesFlow,
-    ) { date, entries ->
+        weekEntriesFlow,
+        settingsRepository.settings,
+    ) { date, rangeEntries, settings ->
         DiaryUiState(
             date = date,
-            entries = entries,
+            entries = rangeEntries.filter { it.date == date },
+            week = buildWeekSummary(rangeEntries, date),
+            goals = settings.goals,
             loaded = true,
         )
     }.stateIn(
@@ -71,9 +83,9 @@ class DiaryViewModel @Inject constructor(
         selectedDateStore.setDate(date)
     }
 
-    fun updateGrams(id: Long, grams: Double) {
+    fun updateEntry(id: Long, grams: Double, mealType: MealType) {
         if (grams <= 0) return
-        viewModelScope.launch { diaryRepository.updateGrams(id, grams) }
+        viewModelScope.launch { diaryRepository.updateEntry(id, grams, mealType) }
     }
 
     fun deleteEntry(id: Long) {

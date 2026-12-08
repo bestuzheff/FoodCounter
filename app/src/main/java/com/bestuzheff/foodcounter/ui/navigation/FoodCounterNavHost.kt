@@ -1,13 +1,18 @@
 package com.bestuzheff.foodcounter.ui.navigation
 
 import android.net.Uri
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LibraryBooks
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
@@ -17,6 +22,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -44,6 +50,7 @@ object Routes {
     const val CATALOG = "catalog"
     const val SETTINGS = "settings"
     const val SCANNER = "scanner?date={date}&meal={meal}"
+    const val CATALOG_SCANNER = "catalog_scanner"
     const val SEARCH = "search?date={date}&meal={meal}"
     const val PRODUCT_FORM =
         "product_form?productId={productId}&barcode={barcode}&date={date}&meal={meal}&name={name}"
@@ -97,13 +104,30 @@ fun FoodCounterNavHost(settings: AppSettings) {
     Scaffold(
         bottomBar = {
             if (showBottomBar) {
-                NavigationBar {
+                NavigationBar(
+                    modifier = Modifier
+                        .navigationBarsPadding()
+                        .height(62.dp),
+                    windowInsets = WindowInsets(0, 0, 0, 0),
+                ) {
                     bottomTabs.forEach { tab ->
                         NavigationBarItem(
                             selected = currentRoute == tab.route,
                             onClick = { navController.navigateToTab(tab.route) },
-                            icon = { Icon(tab.icon, contentDescription = tab.title) },
-                            label = { Text(tab.title) },
+                            icon = {
+                                Icon(
+                                    imageVector = tab.icon,
+                                    contentDescription = tab.title,
+                                    modifier = Modifier.size(22.dp),
+                                )
+                            },
+                            label = {
+                                Text(
+                                    text = tab.title,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    maxLines = 1,
+                                )
+                            },
                         )
                     }
                 }
@@ -148,6 +172,7 @@ fun FoodCounterNavHost(settings: AppSettings) {
 
             composable(Routes.CATALOG) {
                 CatalogScreen(
+                    onScan = { navController.navigate(Routes.CATALOG_SCANNER) },
                     onCreateManual = { name ->
                         navController.navigate(
                             Routes.productForm(name = name.takeIf { it.isNotBlank() })
@@ -156,6 +181,31 @@ fun FoodCounterNavHost(settings: AppSettings) {
                     onOpenProduct = { productId ->
                         navController.navigate(Routes.productForm(productId = productId))
                     },
+                )
+            }
+
+            composable(Routes.CATALOG_SCANNER) {
+                ScannerScreen(
+                    date = LocalDate.now(),
+                    initialMeal = MealType.forTime(LocalTime.now()),
+                    catalogMode = true,
+                    onBack = { navController.popBackStack() },
+                    onManualCreate = { barcode, name ->
+                        navController.navigate(
+                            Routes.productForm(
+                                barcode = barcode,
+                                name = name,
+                            )
+                        ) {
+                            popUpTo(Routes.CATALOG_SCANNER) { inclusive = true }
+                        }
+                    },
+                    onEditProduct = { productId ->
+                        navController.navigate(Routes.productForm(productId = productId)) {
+                            popUpTo(Routes.CATALOG_SCANNER) { inclusive = true }
+                        }
+                    },
+                    onSaved = { navController.popBackToTabRoot() },
                 )
             }
 

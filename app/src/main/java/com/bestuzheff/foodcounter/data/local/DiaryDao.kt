@@ -34,8 +34,10 @@ interface DiaryDao {
     @Update
     suspend fun update(entry: DiaryEntryEntity)
 
-    @Query("UPDATE diary_entries SET grams = :grams, updatedAt = :updatedAt WHERE id = :id")
-    suspend fun updateGrams(id: Long, grams: Double, updatedAt: Long)
+    @Query(
+        "UPDATE diary_entries SET grams = :grams, mealType = :mealType, updatedAt = :updatedAt WHERE id = :id"
+    )
+    suspend fun updateEntry(id: Long, grams: Double, mealType: String, updatedAt: Long)
 
     @Query("DELETE FROM diary_entries WHERE id = :id")
     suspend fun deleteById(id: Long)
