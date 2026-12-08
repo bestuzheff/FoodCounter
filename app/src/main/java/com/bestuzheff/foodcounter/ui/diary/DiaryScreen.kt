@@ -2,8 +2,9 @@ package com.bestuzheff.foodcounter.ui.diary
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -20,13 +21,12 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -58,6 +58,9 @@ import com.bestuzheff.foodcounter.ui.common.formatGrams
 import com.bestuzheff.foodcounter.ui.common.formatKcal
 import com.bestuzheff.foodcounter.ui.common.formatMacro
 import com.bestuzheff.foodcounter.ui.common.parseNumber
+import com.bestuzheff.foodcounter.ui.components.AddActionsBar
+import com.bestuzheff.foodcounter.ui.components.MealPickerSheet
+import com.bestuzheff.foodcounter.ui.components.WeekChartCard
 import java.time.LocalDate
 import java.time.ZoneOffset
 import kotlin.math.roundToInt
@@ -71,6 +74,7 @@ fun DiaryScreen(
     val viewModel: DiaryViewModel = hiltViewModel()
     val ui by viewModel.uiState.collectAsStateWithLifecycle()
     var showDatePicker by remember { mutableStateOf(false) }
+    var showMealPicker by remember { mutableStateOf(false) }
     var editingEntry by remember { mutableStateOf<DiaryEntry?>(null) }
 
     Scaffold(
@@ -79,47 +83,57 @@ fun DiaryScreen(
                 title = { Text("Дневник") },
             )
         },
+        bottomBar = {
+            AddActionsBar(
+                onScan = { onScan(ui.date) },
+                onAdd = { showMealPicker = true },
+            )
+        },
     ) { padding ->
-        Box(
+        LazyColumn(
             modifier = Modifier
                 .padding(padding)
                 .fillMaxSize(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 104.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                item {
-                    DateSelector(
-                        date = ui.date,
-                        isToday = ui.isToday,
-                        onPrevious = viewModel::previousDay,
-                        onNext = viewModel::nextDay,
-                        onOpenPicker = { showDatePicker = true },
+            item {
+                DateSelector(
+                    date = ui.date,
+                    isToday = ui.isToday,
+                    onPrevious = viewModel::previousDay,
+                    onNext = viewModel::nextDay,
+                    onOpenPicker = { showDatePicker = true },
+                )
+            }
+            MealType.entries.forEach { meal ->
+                item(key = meal.name) {
+                    MealCard(
+                        meal = meal,
+                        entries = ui.entriesFor(meal),
+                        total = ui.totalFor(meal),
+                        onAdd = { onAdd(ui.date, meal) },
+                        onEntryClick = { editingEntry = it },
                     )
                 }
-                MealType.entries.forEach { meal ->
-                    item(key = meal.name) {
-                        MealCard(
-                            meal = meal,
-                            entries = ui.entriesFor(meal),
-                            total = ui.totalFor(meal),
-                            onAdd = { onAdd(ui.date, meal) },
-                            onEntryClick = { editingEntry = it },
-                        )
-                    }
-                }
             }
-            ExtendedFloatingActionButton(
-                onClick = { onScan(ui.date) },
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(16.dp),
-                icon = { Icon(Icons.Default.QrCodeScanner, contentDescription = null) },
-                text = { Text("Сканировать") },
-            )
+            item(key = "week-chart") {
+                WeekChartCard(
+                    week = ui.week,
+                    goalKcal = ui.goals.kcal,
+                )
+            }
         }
+    }
+
+    if (showMealPicker) {
+        MealPickerSheet(
+            onDismiss = { showMealPicker = false },
+            onSelect = { meal ->
+                showMealPicker = false
+                onAdd(ui.date, meal)
+            },
+        )
     }
 
     if (showDatePicker) {
@@ -157,8 +171,8 @@ fun DiaryScreen(
         EntryEditDialog(
             entry = entry,
             onDismiss = { editingEntry = null },
-            onSave = { grams ->
-                viewModel.updateGrams(entry.id, grams)
+            onSave = { grams, meal ->
+                viewModel.updateEntry(entry.id, grams, meal)
                 editingEntry = null
             },
             onDelete = {
@@ -294,16 +308,18 @@ private fun EntryRow(entry: DiaryEntry, onClick: () -> Unit) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun EntryEditDialog(
     entry: DiaryEntry,
     onDismiss: () -> Unit,
-    onSave: (Double) -> Unit,
+    onSave: (Double, MealType) -> Unit,
     onDelete: () -> Unit,
 ) {
     var gramsText by remember(entry.id) {
         mutableStateOf(formatGrams(entry.grams).replace(',', '.'))
     }
+    var meal by remember(entry.id) { mutableStateOf(entry.mealType) }
     val grams = parseNumber(gramsText)
     val nutrition = grams?.let {
         Nutrition(entry.kcal100, entry.protein100, entry.fat100, entry.carbs100).times(it / 100.0)
@@ -325,6 +341,22 @@ private fun EntryEditDialog(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
                 )
+                Text(
+                    text = "Приём пищи",
+                    style = MaterialTheme.typography.labelLarge,
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    MealType.entries.forEach { option ->
+                        FilterChip(
+                            selected = meal == option,
+                            onClick = { meal = option },
+                            label = { Text(option.title) },
+                        )
+                    }
+                }
                 if (nutrition != null) {
                     Text(
                         text = "Итого: ${formatKcal(nutrition.kcal)} ккал · Б ${formatMacro(nutrition.protein)} · Ж ${formatMacro(nutrition.fat)} · У ${formatMacro(nutrition.carbs)}",
@@ -335,7 +367,7 @@ private fun EntryEditDialog(
         },
         confirmButton = {
             TextButton(
-                onClick = { grams?.let(onSave) },
+                onClick = { grams?.let { onSave(it, meal) } },
                 enabled = grams != null && grams > 0,
             ) { Text("Сохранить") }
         },

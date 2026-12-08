@@ -147,6 +147,22 @@ class ScannerViewModel @Inject constructor(
         _state.value = ScannerUiState.Idle
     }
 
+    fun saveProductToCatalog(onSaved: (Long) -> Unit) {
+        val found = _state.value as? ScannerUiState.Found ?: return
+        viewModelScope.launch {
+            val existing = found.product.barcode?.let { productRepository.findByBarcode(it) }
+            val resolved = existing ?: found.product
+            val id = if (resolved.id > 0) {
+                resolved.id
+            } else {
+                productRepository.save(resolved)
+            }
+            productRepository.markUsed(id)
+            _state.value = ScannerUiState.Idle
+            onSaved(id)
+        }
+    }
+
     fun addToDiary(
         product: Product,
         grams: Double,

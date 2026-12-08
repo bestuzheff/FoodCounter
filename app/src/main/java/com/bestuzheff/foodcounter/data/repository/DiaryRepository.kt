@@ -48,8 +48,8 @@ class DiaryRepository @Inject constructor(
         )
     }
 
-    suspend fun updateGrams(id: Long, grams: Double) {
-        diaryDao.updateGrams(id, grams, System.currentTimeMillis())
+    suspend fun updateEntry(id: Long, grams: Double, mealType: MealType) {
+        diaryDao.updateEntry(id, grams, mealType.name, System.currentTimeMillis())
     }
 
     suspend fun delete(id: Long) {

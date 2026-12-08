@@ -21,6 +21,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -42,6 +43,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -68,9 +71,15 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bestuzheff.foodcounter.domain.model.MealType
+import com.bestuzheff.foodcounter.domain.model.Product
+import com.bestuzheff.foodcounter.domain.model.ProductSource
+import com.bestuzheff.foodcounter.ui.common.formatKcal
+import com.bestuzheff.foodcounter.ui.common.formatMacro
 import com.bestuzheff.foodcounter.ui.components.AiNameLookupDialog
 import com.bestuzheff.foodcounter.ui.components.NotFoundDialog
 import com.bestuzheff.foodcounter.ui.components.PortionSheet
+import com.bestuzheff.foodcounter.ui.components.SourceBadge
+import com.bestuzheff.foodcounter.ui.components.confidenceLabel
 import com.bestuzheff.foodcounter.util.BarcodeUtils
 import com.google.mlkit.vision.barcode.BarcodeScanner
 import com.google.mlkit.vision.barcode.BarcodeScannerOptions
@@ -87,6 +96,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 fun ScannerScreen(
     date: LocalDate,
     initialMeal: MealType,
+    catalogMode: Boolean = false,
     onBack: () -> Unit,
     onManualCreate: (barcode: String?, name: String?) -> Unit,
     onEditProduct: (Long) -> Unit,
@@ -99,7 +109,7 @@ fun ScannerScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Сканер") },
+                title = { Text(if (catalogMode) "Сканировать в каталог" else "Сканер") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.Default.ArrowBack, contentDescription = "Назад")
@@ -162,27 +172,45 @@ fun ScannerScreen(
     }
 
     (state as? ScannerUiState.Found)?.let { found ->
-        PortionSheet(
-            product = found.product,
-            notes = found.notes,
-            initialMeal = initialMeal,
-            date = date,
-            onDismiss = viewModel::reset,
-            onAdd = { grams, meal ->
-                viewModel.addToDiary(
-                    product = found.product,
-                    grams = grams,
-                    meal = meal,
-                    date = date,
-                    onSaved = onSaved,
-                )
-            },
-            onEdit = {
-                val id = found.product.id
-                viewModel.reset()
-                onEditProduct(id)
-            },
-        )
+        if (catalogMode) {
+            CatalogScanSheet(
+                product = found.product,
+                notes = found.notes,
+                alreadyInCatalog = found.local,
+                onOpen = {
+                    val id = found.product.id
+                    viewModel.reset()
+                    onEditProduct(id)
+                },
+                onSave = { viewModel.saveProductToCatalog { onSaved() } },
+                onSaveAndEdit = {
+                    viewModel.saveProductToCatalog { id -> onEditProduct(id) }
+                },
+                onDismiss = viewModel::reset,
+            )
+        } else {
+            PortionSheet(
+                product = found.product,
+                notes = found.notes,
+                initialMeal = initialMeal,
+                date = date,
+                onDismiss = viewModel::reset,
+                onAdd = { grams, meal ->
+                    viewModel.addToDiary(
+                        product = found.product,
+                        grams = grams,
+                        meal = meal,
+                        date = date,
+                        onSaved = onSaved,
+                    )
+                },
+                onEdit = {
+                    val id = found.product.id
+                    viewModel.reset()
+                    onEditProduct(id)
+                },
+            )
+        }
     }
 
     (state as? ScannerUiState.NeedsAi)?.let { needsAi ->
@@ -464,6 +492,104 @@ private suspend fun awaitCameraProvider(context: Context): ProcessCameraProvider
             ContextCompat.getMainExecutor(context),
         )
     }
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CatalogScanSheet(
+    product: Product,
+    notes: String?,
+    alreadyInCatalog: Boolean,
+    onOpen: () -> Unit,
+    onSave: () -> Unit,
+    onSaveAndEdit: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(
+                text = product.name,
+                style = MaterialTheme.typography.headlineSmall,
+            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                SourceBadge(product.source)
+                product.brand?.let {
+                    Text(
+                        text = it,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            if (product.source == ProductSource.AI) {
+                Text(
+                    text = "Данные найдены ИИ (${confidenceLabel(product)}). Проверьте их перед сохранением.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+            notes?.takeIf { it.isNotBlank() }?.let {
+                Text(
+                    text = it,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Text(
+                text = "На 100 г: ${formatKcal(product.kcal100)} ккал · Б ${formatMacro(product.protein100)} · Ж ${formatMacro(product.fat100)} · У ${formatMacro(product.carbs100)}",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            product.barcode?.let {
+                Text(
+                    text = "Штрихкод: $it",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            if (alreadyInCatalog) {
+                Button(
+                    onClick = onOpen,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("Открыть карточку")
+                }
+                Text(
+                    text = "Этот продукт уже есть в каталоге.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                Button(
+                    onClick = onSave,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("Сохранить в каталог")
+                }
+                OutlinedButton(
+                    onClick = onSaveAndEdit,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("Сохранить и отредактировать")
+                }
+            }
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text("Отмена")
+            }
+        }
+    }
+}
 
 @Composable
 private fun ManualBarcodeDialog(
